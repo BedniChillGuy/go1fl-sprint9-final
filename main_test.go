@@ -8,8 +8,13 @@ func TestGenerateRandomElements(t *testing.T) {
 		t.Fatalf("got %d elements, want 100", len(data))
 	}
 	for _, value := range data {
-		if value < 0 || value >= SIZE {
+		if value <= 0 || value > SIZE {
 			t.Fatalf("value out of range: %d", value)
+		}
+	}
+	for _, size := range []int{0, -1} {
+		if got := generateRandomElements(size); len(got) != 0 {
+			t.Fatalf("size %d: got %d elements, want 0", size, len(got))
 		}
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math/rand"
+	"sync"
 	"time"
 )
 
@@ -13,9 +14,12 @@ const (
 
 // generateRandomElements generates random elements.
 func generateRandomElements(size int) []int {
+	if size <= 0 {
+		return []int{}
+	}
 	data := make([]int, size)
 	for i := range data {
-		data[i] = rand.Intn(SIZE)
+		data[i] = rand.Intn(SIZE) + 1
 	}
 	return data
 }
@@ -34,25 +38,25 @@ func maximum(data []int) int {
 	return maxValue
 }
 
-// maxChunks returns the maximum number of elements in a chunks.
+// maxChunks finds the maximum using concurrent chunks.
 func maxChunks(data []int) int {
 	if len(data) == 0 {
 		return 0
 	}
 	chunks := min(CHUNKS, len(data))
-	results := make(chan int, chunks)
+	results := make([]int, chunks)
+	var wg sync.WaitGroup
+	wg.Add(chunks)
 	for i := 0; i < chunks; i++ {
 		start := i * len(data) / chunks
 		end := (i + 1) * len(data) / chunks
-		go func(chunk []int) {
-			results <- maximum(chunk)
-		}(data[start:end])
+		go func(index int, chunk []int) {
+			defer wg.Done()
+			results[index] = maximum(chunk)
+		}(i, data[start:end])
 	}
-	maxValue := <-results
-	for i := 1; i < chunks; i++ {
-		maxValue = max(maxValue, <-results)
-	}
-	return maxValue
+	wg.Wait()
+	return maximum(results)
 }
 
 func main() {
@@ -61,13 +65,13 @@ func main() {
 
 	fmt.Println("Ищем максимальное значение в один поток")
 	start := time.Now()
-	max, elapsed := maximum(data), time.Since(start).Milliseconds()
+	maxValue, elapsed := maximum(data), time.Since(start).Microseconds()
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d µs\n", maxValue, elapsed)
 
 	fmt.Printf("Ищем максимальное значение в %d потоков\n", CHUNKS)
 	start = time.Now()
-	max, elapsed = maxChunks(data), time.Since(start).Milliseconds()
+	maxValue, elapsed = maxChunks(data), time.Since(start).Microseconds()
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d µs\n", maxValue, elapsed)
 }
